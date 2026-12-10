@@ -70,6 +70,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Dummy SSH key so terraform validate can read the key path
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+
       - uses: hashicorp/setup-terraform@v3
       - name: Terraform fmt / init / validate
         working-directory: infra/terraform
