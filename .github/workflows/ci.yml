@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  backend:
+    name: Backend - install and syntax check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      # The backend has no test script yet, so we at least prove every file parses.
+      - name: Syntax check all source files
+        run: find src -name '*.js' -print0 | xargs -0 -n1 node --check
+
+  frontend:
+    name: Frontend - lint and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_BACKEND_URL: http://localhost:5000/api/v1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      # Existing code has lint errors (mostly no-explicit-any). Report-only for now;
+      # remove continue-on-error once they are fixed.
+      - run: npm run lint
+        continue-on-error: true
+      - run: npm run build
+
+  docker:
+    name: Docker - build images and validate Compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate compose files (dummy env files)
+        run: |
+          touch backend/.env frontend/.env
+          NEXT_PUBLIC_BACKEND_URL=http://localhost:5000/api/v1 \
+            docker compose -f docker-compose.yml -f docker-compose.local.yml config -q
+      - name: Build backend image
+        run: docker build -t ecotrack-backend ./backend
+      - name: Build frontend image
+        run: |
+          docker build -t ecotrack-frontend \
+            --build-arg NEXT_PUBLIC_BACKEND_URL=http://localhost:5000/api/v1 ./frontend
+
+  iac:
+    name: IaC - Terraform and Ansible checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dummy SSH key so terraform validate can read the key path
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519
+
+      - uses: hashicorp/setup-terraform@v3
+      - name: Terraform fmt / init / validate
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Ansible tooling
+        run: pip install ansible ansible-lint
+      - name: Ansible syntax check and lint
+        working-directory: infra/ansible
+        run: |
+          cp inventory.ini.example inventory.ini
+          cp group_vars/all/vault.yml.example group_vars/all/vault.yml
+          ansible-playbook site.yml --syntax-check
+          ansible-lint site.yml

@@ -1,0 +1,4 @@
+# Managed by Ansible. Commands run locally on app-node; Nagios only sees the result.
+command[ecotrack_disk]=/usr/lib/nagios/plugins/check_disk -w 20% -c 10% -p /
+command[ecotrack_load]=/usr/lib/nagios/plugins/check_load -r -w 2,1.5,1 -c 4,3,2
+command[ecotrack_docker]=/usr/lib/nagios/plugins/check_procs -c 1: -C dockerd

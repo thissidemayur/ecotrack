@@ -1,0 +1,26 @@
+---
+- name: Install NRPE agent and basic plugins
+  ansible.builtin.apt:
+    name: "{{ nagios_nrpe_packages }}"
+    state: present
+    update_cache: true
+
+- name: Allow only localhost and monitor-node to query NRPE
+  ansible.builtin.lineinfile:
+    path: /etc/nagios/nrpe.cfg
+    regexp: '^allowed_hosts='
+    line: "allowed_hosts=127.0.0.1,::1,{{ monitor_node_ip }}"
+  notify: Restart nrpe
+
+- name: Define the checks the monitor may ask for
+  ansible.builtin.template:
+    src: ecotrack_nrpe.cfg.j2
+    dest: /etc/nagios/nrpe.d/ecotrack.cfg
+    mode: "0644"
+  notify: Restart nrpe
+
+- name: Ensure NRPE is running and enabled
+  ansible.builtin.service:
+    name: nagios-nrpe-server
+    state: started
+    enabled: true

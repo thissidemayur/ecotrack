@@ -1,0 +1,8 @@
+---
+nagios_server_packages:
+  - nagios4
+  - nagios-nrpe-plugin
+  - monitoring-plugins-basic
+  - monitoring-plugins-standard
+  - apache2
+  - apache2-utils

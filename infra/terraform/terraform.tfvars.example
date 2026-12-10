@@ -1,0 +1,3 @@
+# cp terraform.tfvars.example terraform.tfvars  (all values optional - defaults work)
+ssh_public_key_path = "~/.ssh/id_ed25519.pub"
+admin_user          = "devops"
