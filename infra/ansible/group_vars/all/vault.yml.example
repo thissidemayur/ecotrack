@@ -1,0 +1,6 @@
+# cp vault.yml.example vault.yml, fill in, then:  ansible-vault encrypt group_vars/all/vault.yml
+# vault.yml is git-ignored. Never commit real values.
+vault_access_secret: "dc28267a248a40f2cabe3f7562b446f3144ee8cccc0673efa69737d154c896f3"
+vault_refresh_secret: "1f05131952368b3b445abd1f123b432bc654db02f0304b9424b87c5af87b5e27"
+vault_resend_api_key: "re_placeholder"          # placeholder satisfies startup check; email won't send
+vault_nagios_password: "bhawani"

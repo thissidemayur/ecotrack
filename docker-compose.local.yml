@@ -1,0 +1,28 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: ecotrack_mongo
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+
+  redis:
+    image: redis:7-alpine
+    container_name: ecotrack_redis
+    restart: unless-stopped
+
+  backend:
+    depends_on:
+      - mongo
+      - redis
+    environment:
+      MONGO_URI: mongodb://mongo:27017
+      REDIS_URL: redis://redis:6379
+
+  frontend:
+    build:
+      args:
+        NEXT_PUBLIC_BACKEND_URL: ${NEXT_PUBLIC_BACKEND_URL:?set NEXT_PUBLIC_BACKEND_URL in .env}
+
+volumes:
+  mongo_data:

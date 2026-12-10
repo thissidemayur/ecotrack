@@ -1,0 +1,32 @@
+---
+- name: Base setup (all VMs)
+  hosts: all
+  become: true
+  tags: [common]
+  tasks:
+    - name: Update apt cache and install base packages
+      ansible.builtin.apt:
+        name: [curl, ca-certificates, rsync]
+        update_cache: true
+        cache_valid_time: 3600
+
+- name: Deploy EcoTrack on app-node
+  hosts: app
+  become: true
+  roles:
+    - role: docker
+      tags: [docker]
+    - role: ecotrack_app
+      tags: [app]
+    - role: nagios_nrpe
+      tags: [nagios, nrpe]
+    # Puppet will be added here later:
+    # - role: puppet_bootstrap
+    #   tags: [puppet]
+
+- name: Install Nagios on monitor-node
+  hosts: monitor
+  become: true
+  roles:
+    - role: nagios_server
+      tags: [nagios]

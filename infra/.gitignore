@@ -1,0 +1,9 @@
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/terraform.tfvars
+# Terraform-generated, contains VM IPs
+ansible/inventory.ini
+# Secrets for Ansible (use vault.yml.example as the template)
+ansible/group_vars/all/vault.yml

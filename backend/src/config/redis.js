@@ -5,7 +5,7 @@ const redisClient = createClient({
   url: config.REDIS_URL,
   socket: {
     // Upstash uses TLS; ensure the client handles the handshake correctly
-    tls: true,
+    tls: config.REDIS_URL.startsWith("rediss://"),
     // TCP Keep-Alive: Sends a packet every 30s to keep the connection "warm"
     keepAlive: 30000,
     reconnectStrategy: (retries) => {

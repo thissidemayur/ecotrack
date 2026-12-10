@@ -1,0 +1,26 @@
+# ---- paths ----
+repo_root: "{{ playbook_dir }}/../.."     # EcoTrack repo root on the control node
+app_dir: /opt/ecotrack                     # where the code lives on app-node
+app_user: "{{ ansible_user }}"
+
+# ---- addresses (taken from the Terraform-generated inventory) ----
+app_node_ip: "{{ hostvars['app-node'].ansible_host }}"
+monitor_node_ip: "{{ hostvars['monitor-node'].ansible_host }}"
+
+# ---- EcoTrack ----
+frontend_port: 3000
+backend_host_port: 5000
+# Demo runs over plain HTTP. The backend marks the refresh cookie `Secure`
+# when NODE_ENV=production, which browsers drop on http://, so use development here.
+app_node_env: development
+force_rebuild: false                       # -e force_rebuild=true to rebuild images
+
+# ---- Nagios ----
+nagios_admin_user: nagiosadmin
+nagios_http_checks:
+  - { name: "EcoTrack Frontend",       port: "{{ frontend_port }}",     uri: "/" }
+  - { name: "EcoTrack Backend Health", port: "{{ backend_host_port }}", uri: "/api/v1/health" }
+nagios_nrpe_checks:
+  - { name: "Disk Usage",    command: ecotrack_disk }
+  - { name: "CPU Load",      command: ecotrack_load }
+  - { name: "Docker Daemon", command: ecotrack_docker }

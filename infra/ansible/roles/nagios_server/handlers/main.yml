@@ -1,0 +1,18 @@
+---
+# Handlers run in this order. If validation fails the play stops BEFORE the reload,
+# so a broken config can never take Nagios down.
+- name: Validate nagios config
+  ansible.builtin.command: /usr/sbin/nagios4 -v /etc/nagios4/nagios.cfg
+  changed_when: false
+  listen: Reload nagios config
+
+- name: Reload nagios
+  ansible.builtin.service:
+    name: nagios4
+    state: reloaded
+  listen: Reload nagios config
+
+- name: Restart apache2
+  ansible.builtin.service:
+    name: apache2
+    state: restarted

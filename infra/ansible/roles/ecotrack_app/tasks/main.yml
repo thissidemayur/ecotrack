@@ -1,0 +1,76 @@
+---
+- name: Fail early if secrets are missing
+  ansible.builtin.assert:
+    that:
+      - vault_access_secret | default('') | length >= 16
+      - vault_refresh_secret | default('') | length >= 16
+      - vault_resend_api_key | default('') | length > 0
+    fail_msg: "Create group_vars/all/vault.yml from vault.yml.example first."
+    quiet: true
+
+- name: Create application directory
+  ansible.builtin.file:
+    path: "{{ app_dir }}"
+    state: directory
+    owner: "{{ app_user }}"
+    mode: "0755"
+
+- name: Copy EcoTrack source to app-node
+  ansible.posix.synchronize:
+    src: "{{ repo_root }}/"
+    dest: "{{ app_dir }}/"
+    rsync_opts:
+      - "--exclude=.git"
+      - "--exclude=node_modules"
+      - "--exclude=.next"
+      - "--exclude=.env"
+      - "--exclude=/infra"
+      - "--exclude=/terraform"
+      - "--omit-dir-times"
+  become: false
+
+- name: Render backend/.env (contains secrets)
+  ansible.builtin.template:
+    src: backend.env.j2
+    dest: "{{ app_dir }}/backend/.env"
+    owner: "{{ app_user }}"
+    mode: "0600"
+  no_log: true
+
+- name: Render frontend/.env and compose .env
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: "{{ app_user }}"
+    mode: "0644"
+  loop:
+    - { src: frontend.env.j2, dest: "{{ app_dir }}/frontend/.env" }
+    - { src: compose.env.j2, dest: "{{ app_dir }}/.env" }
+
+- name: Start the EcoTrack stack with Docker Compose
+  community.docker.docker_compose_v2:
+    project_src: "{{ app_dir }}"
+    files:
+      - docker-compose.yml
+      - docker-compose.local.yml
+    state: present
+    build: "{{ 'always' if force_rebuild | bool else 'policy' }}"
+    remove_orphans: true
+
+- name: Wait for backend health endpoint (checked from the control node)
+  ansible.builtin.uri:
+    url: "http://{{ app_node_ip }}:{{ backend_host_port }}/api/v1/health"
+    status_code: 200
+  register: ecotrack_app_backend_health
+  until: ecotrack_app_backend_health.status == 200
+  retries: 18
+  delay: 10
+  become: false
+  delegate_to: localhost
+
+- name: Check the frontend answers
+  ansible.builtin.uri:
+    url: "http://{{ app_node_ip }}:{{ frontend_port }}/"
+    status_code: [200, 307, 308]
+  become: false
+  delegate_to: localhost
